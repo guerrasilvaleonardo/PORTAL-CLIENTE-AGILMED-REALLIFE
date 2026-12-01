@@ -1322,6 +1322,7 @@ const manualInterno: Manual = {
           passos: [
             'Os quatro tipos são os que o auditor procura: correção resolve o que está na frente; corretiva ataca a causa; preventiva estende a lição; verificação confere depois.',
             'A ação só sai da fila respondendo "funcionou" ou "não resolveu". É isso que alimenta o índice de eficácia — sem essa pergunta, o ciclo não fecha.',
+            'Lançou errado? Na aba Plano de ação da NC, o botão Editar corrige o texto, o tipo, o responsável e o prazo sem apagar a ação. Toda troca de prazo fica anotada na ação ("Prazo alterado de … para … em …") e aparece como "prazo alterado" embaixo da data. Ação encerrada ou cancelada não se edita.',
             'Relatórios tem duas abas: Emitidos (o arquivo, por código, onde a sequência mostra se faltou mês) e Do período (o consolidado da reunião mensal).',
           ],
           atencao:
