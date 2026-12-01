@@ -59,6 +59,7 @@ type Acao = {
   prazo: string | null
   situacao: string
   eficaz: boolean | null
+  notas: string | null
 }
 
 const dataBr = (iso: string | null) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '—')
@@ -96,13 +97,76 @@ export default function AcoesDaNC({
     prazo: '',
   })
 
+  /* Corrigir uma ação já lançada. Prazo, responsável e texto são
+     digitados com pressa e erram; apagar e lançar de novo mudaria o
+     número da ação e perderia a situação dela. */
+  const [editando, setEditando] = useState('')
+  const [edicao, setEdicao] = useState({ tipo: '', descricao: '', responsavel_nome: '', prazo: '' })
+
+  function abrirEdicao(a: Acao) {
+    setErro('')
+    setEditando(a.id)
+    setEdicao({
+      tipo: a.tipo,
+      descricao: a.descricao,
+      responsavel_nome: a.responsavel_nome || '',
+      prazo: a.prazo ? a.prazo.slice(0, 10) : '',
+    })
+  }
+
+  async function salvarEdicao(a: Acao) {
+    if (salvando) return
+
+    if (!edicao.descricao.trim()) {
+      setErro('Escreva o que será feito.')
+      return
+    }
+
+    const prazoNovo = edicao.prazo || null
+    const prazoAntigo = a.prazo ? a.prazo.slice(0, 10) : null
+
+    /*
+     * MUDANÇA DE PRAZO FICA ANOTADA. Corrigir data digitada errada é
+     * legítimo; empurrar o prazo para a ação parar de aparecer como
+     * vencida é outra coisa, e de fora as duas são iguais. A nota diz
+     * de quanto para quanto e quando — quem audita o plano enxerga.
+     */
+    let notas = a.notas
+    if (prazoNovo !== prazoAntigo) {
+      const linha =
+        'Prazo alterado de ' + dataBr(prazoAntigo) + ' para ' + dataBr(prazoNovo) + ' em ' + dataBr(hoje()) + '.'
+      notas = notas ? notas + '\n' + linha : linha
+    }
+
+    const mudancas = {
+      tipo: edicao.tipo,
+      descricao: edicao.descricao.trim(),
+      responsavel_nome: edicao.responsavel_nome.trim() || null,
+      prazo: prazoNovo,
+      notas,
+    }
+
+    setSalvando(true)
+    setErro('')
+    const { error } = await supabase.from('nc_acoes').update(mudancas).eq('id', a.id)
+    setSalvando(false)
+
+    if (error) {
+      setErro(error.message)
+      return
+    }
+
+    setLista((l) => l.map((x) => (x.id === a.id ? { ...x, ...mudancas } : x)))
+    setEditando('')
+  }
+
   async function carregar() {
     setCarregando(true)
     setErro('')
 
     const { data, error } = await supabase
       .from('nc_acoes')
-      .select('id, ordem, tipo, descricao, responsavel_nome, prazo, situacao, eficaz')
+      .select('id, ordem, tipo, descricao, responsavel_nome, prazo, situacao, eficaz, notas')
       .eq('nc_id', ncId)
       .order('ordem')
 
@@ -151,7 +215,7 @@ export default function AcoesDaNC({
         responsavel_nome: nova.responsavel_nome.trim() || null,
         prazo: nova.prazo || null,
       })
-      .select('id, ordem, tipo, descricao, responsavel_nome, prazo, situacao, eficaz')
+      .select('id, ordem, tipo, descricao, responsavel_nome, prazo, situacao, eficaz, notas')
       .single()
 
     setSalvando(false)
@@ -266,6 +330,71 @@ export default function AcoesDaNC({
             {lista.map((a) => {
               const atrasada =
                 !!a.prazo && a.prazo < hoje() && !['encerrada', 'cancelada'].includes(a.situacao)
+              const fechada = ['encerrada', 'cancelada'].includes(a.situacao)
+
+              if (editando === a.id) {
+                return (
+                  <tr key={a.id}>
+                    <td className="mono">{a.ordem}</td>
+                    <td>
+                      <input
+                        type="text"
+                        value={edicao.descricao}
+                        aria-label="O que será feito"
+                        onChange={(e) => setEdicao({ ...edicao, descricao: e.target.value })}
+                      />
+                    </td>
+                    <td>
+                      <select
+                        value={edicao.tipo}
+                        aria-label="Tipo"
+                        onChange={(e) => setEdicao({ ...edicao, tipo: e.target.value })}
+                      >
+                        {TIPOS.map((t) => (
+                          <option key={t.chave} value={t.chave}>
+                            {t.rotulo}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>
+                      <input
+                        type="text"
+                        value={edicao.responsavel_nome}
+                        aria-label="Responsável"
+                        onChange={(e) => setEdicao({ ...edicao, responsavel_nome: e.target.value })}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="date"
+                        value={edicao.prazo}
+                        aria-label="Prazo"
+                        onChange={(e) => setEdicao({ ...edicao, prazo: e.target.value })}
+                      />
+                    </td>
+                    <td>{SITUACOES[a.situacao] || a.situacao}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-primary"
+                        disabled={salvando}
+                        onClick={() => salvarEdicao(a)}
+                      >
+                        Salvar
+                      </button>{' '}
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        disabled={salvando}
+                        onClick={() => setEditando('')}
+                      >
+                        Desistir
+                      </button>
+                    </td>
+                  </tr>
+                )
+              }
 
               return (
                 <tr key={a.id}>
@@ -285,6 +414,14 @@ export default function AcoesDaNC({
                   <td className={atrasada ? 'prazo-vencido' : 'mono'}>
                     {dataBr(a.prazo)}
                     {atrasada && ' · venceu'}
+                    {a.notas?.includes('Prazo alterado') && (
+                      <div
+                        title={a.notas}
+                        style={{ fontSize: 11, fontWeight: 500, color: 'var(--ink-muted)', marginTop: 2 }}
+                      >
+                        prazo alterado
+                      </div>
+                    )}
                   </td>
                   <td>
                     {SITUACOES[a.situacao] || a.situacao}
@@ -294,11 +431,25 @@ export default function AcoesDaNC({
                       </span>
                     )}
                   </td>
-                  <td>
+                  <td style={{ whiteSpace: 'nowrap' }}>
+                    {/* Ação encerrada ou cancelada já é história: mudar
+                        o prazo dela depois reescreveria o que aconteceu. */}
+                    {!fechada && (
+                      <>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          disabled={salvando || !!editando}
+                          onClick={() => abrirEdicao(a)}
+                        >
+                          Editar
+                        </button>{' '}
+                      </>
+                    )}
                     <button
                       type="button"
                       className="btn btn-sm"
-                      disabled={salvando}
+                      disabled={salvando || !!editando}
                       onClick={() => apagar(a)}
                     >
                       Apagar
