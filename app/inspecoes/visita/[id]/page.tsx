@@ -129,6 +129,7 @@ const ACAO: Record<string, string> = {
   reabertura: 'Reaberta para correção',
   cabecalho: 'Identificação corrigida',
   reencerramento: 'Encerrada de novo',
+  apontamento: 'Apontamento corrigido',
 }
 
 /* Nome legível de cada campo, para o histórico não falar em coluna. */
@@ -209,6 +210,14 @@ function VisitaConteudo() {
   const [corrigindo, setCorrigindo] = useState(false)
   const [salvando, setSalvando] = useState(false)
   const [motivo, setMotivo] = useState('')
+
+  /* Corrigir o texto de um apontamento sem reabrir a visita
+     (supabase/corrigir-texto-do-apontamento.sql). Erro próprio: o erro
+     geral da página troca o relatório inteiro por um aviso. */
+  const [editandoTexto, setEditandoTexto] = useState('')
+  const [texto, setTexto] = useState({ titulo: '', descricao: '', motivo: '' })
+  const [erroTexto, setErroTexto] = useState('')
+  const [salvandoTexto, setSalvandoTexto] = useState(false)
   const [alteracoes, setAlteracoes] = useState<Alteracao[]>([])
   const [locais, setLocais] = useState<{ id: string; nome: string }[]>([])
   const [form, setForm] = useState({
@@ -356,6 +365,43 @@ function VisitaConteudo() {
   useEffect(() => {
     carregar()
   }, [carregar])
+
+  function abrirTexto(a: Apontamento) {
+    setErroTexto('')
+    setEditandoTexto(a.id)
+    setTexto({ titulo: a.titulo || '', descricao: a.descricao || '', motivo: '' })
+  }
+
+  async function salvarTexto() {
+    if (salvandoTexto || !editandoTexto) return
+    if (!texto.descricao.trim()) {
+      setErroTexto('A descrição não pode ficar vazia.')
+      return
+    }
+    if (texto.motivo.trim().length < 5) {
+      setErroTexto('Diga o motivo da correção — é o que separa corrigir de maquiar.')
+      return
+    }
+    setSalvandoTexto(true)
+    setErroTexto('')
+    const { error } = await supabase.rpc('corrigir_texto_apontamento', {
+      p_nc: editandoTexto,
+      p_titulo: texto.titulo.trim(),
+      p_descricao: texto.descricao.trim(),
+      p_motivo: texto.motivo.trim(),
+    })
+    setSalvandoTexto(false)
+    if (error) {
+      setErroTexto(
+        error.code === 'PGRST202' || error.code === '42883' || /could not find the function/i.test(error.message || '')
+          ? 'Falta rodar supabase/corrigir-texto-do-apontamento.sql no Supabase.'
+          : error.message
+      )
+      return
+    }
+    setEditandoTexto('')
+    carregar()
+  }
 
   async function registrarRevisao() {
     if (!relatorio || revisando) return
@@ -758,7 +804,75 @@ function VisitaConteudo() {
                   </div>
                 </div>
 
-                <p className="ric-desc">{a.descricao}</p>
+                {editandoTexto === a.id ? (
+                  <div className="panel nao-imprimir" style={{ marginTop: 8 }}>
+                    <div className="panel-body insp-ficha">
+                      {erroTexto && <div className="banner bad">{erroTexto}</div>}
+                      <label>
+                        Título
+                        <input
+                          type="text"
+                          value={texto.titulo}
+                          onChange={(e) => setTexto({ ...texto, titulo: e.target.value })}
+                        />
+                      </label>
+                      <label>
+                        Descrição
+                        <textarea
+                          rows={5}
+                          value={texto.descricao}
+                          onChange={(e) => setTexto({ ...texto, descricao: e.target.value })}
+                        />
+                      </label>
+                      <label>
+                        Motivo da correção (obrigatório)
+                        <input
+                          type="text"
+                          value={texto.motivo}
+                          placeholder="Ex.: erro de digitação no nome do equipamento"
+                          onChange={(e) => setTexto({ ...texto, motivo: e.target.value })}
+                        />
+                      </label>
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          disabled={salvandoTexto}
+                          onClick={salvarTexto}
+                        >
+                          {salvandoTexto ? 'Salvando…' : relatorio ? 'Salvar e subir a revisão' : 'Salvar'}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          disabled={salvandoTexto}
+                          onClick={() => setEditandoTexto('')}
+                        >
+                          Desistir
+                        </button>
+                        <Ajuda
+                          titulo="Só o texto"
+                          texto="Muda o título e a descrição deste apontamento na hora, sem reabrir a visita. A correção entra no histórico com o motivo, e o relatório sobe de revisão — o código continua o mesmo. Classificação, gravidade, prazo e fotos continuam em Corrigir esta inspeção → Corrigir os apontamentos."
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <p className="ric-desc">{a.descricao}</p>
+                    {gestao && visita.situacao !== 'cancelada' && (
+                      <button
+                        type="button"
+                        className="btn btn-sm nao-imprimir"
+                        style={{ marginBottom: 8 }}
+                        disabled={!!editandoTexto}
+                        onClick={() => abrirTexto(a)}
+                      >
+                        Editar texto
+                      </button>
+                    )}
+                  </>
+                )}
 
                 {!classe || a.classificacao === 'insuficiente' ? (
                   <div className="rel-campos ric-tratamento">

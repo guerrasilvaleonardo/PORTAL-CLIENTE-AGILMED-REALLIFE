@@ -1222,6 +1222,7 @@ const manualInterno: Manual = {
           },
           passos: [
             'O motivo é obrigatório e sai impresso no "Histórico de correções", no fim do documento, junto com o que mudou, quem mudou e em que revisão.',
+            'Para corrigir só a redação de um apontamento, use "Editar texto", logo abaixo da descrição dele no relatório. Muda título e descrição na hora, sem reabrir a visita, com motivo obrigatório, linha "Apontamento corrigido" no histórico e revisão subindo. Classificação, gravidade, prazo e fotos continuam em "Corrigir os apontamentos".',
             'Reencerrar uma visita corrigida NÃO emite código novo: revisa o relatório que já existe. O cliente nunca fica com duas folhas sobre o mesmo dia.',
             'A data de encerramento e a coordenada continuam sendo as da visita, mesmo que a correção aconteça semanas depois — quem precisa mudar a hora faz isso no cabeçalho, de propósito.',
           ],
