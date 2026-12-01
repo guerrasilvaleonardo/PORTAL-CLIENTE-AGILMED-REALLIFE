@@ -177,6 +177,13 @@ export function NaoConformidadesConteudo({ tipo }: { tipo: 'inspecao' | 'auditor
 
   /* Lançar incidente. */
   const [abrindoIncidente, setAbrindoIncidente] = useState(false)
+
+  /* Cancelar ou excluir (supabase/nc-cancelar-e-excluir.sql). Só a
+     equipe interna vê o botão; o banco confere de novo. */
+  const [removendo, setRemovendo] = useState('')
+  const [motivoRemocao, setMotivoRemocao] = useState('')
+  const [erroRemocao, setErroRemocao] = useState('')
+  const [motivosCancelamento, setMotivosCancelamento] = useState<Record<string, string>>({})
   const [inc, setInc] = useState({
     descricao: '',
     ocorrido_em: '',
@@ -243,6 +250,24 @@ export function NaoConformidadesConteudo({ tipo }: { tipo: 'inspecao' | 'auditor
       }
 
       setLista((data || []) as unknown as NC[])
+
+      /* O motivo do cancelamento vem numa consulta à parte: antes do
+         SQL rodar a coluna não existe, e pedir ela na consulta de cima
+         derrubaria a lista inteira. Se falhar, a tela segue sem ele. */
+      const { data: canceladas, error: erroCanc } = await supabase
+        .from('nao_conformidades')
+        .select('id, cancelada_motivo')
+        .eq('tipo', tipo)
+        .eq('situacao', 'cancelada')
+        .not('cancelada_motivo', 'is', null)
+        .limit(500)
+      if (!erroCanc) {
+        const mapa: Record<string, string> = {}
+        for (const c of (canceladas || []) as unknown as { id: string; cancelada_motivo: string }[]) {
+          mapa[c.id] = c.cancelada_motivo
+        }
+        setMotivosCancelamento(mapa)
+      }
     } catch (e: any) {
       console.error(e)
       setErro(e?.message || 'Não foi possível carregar as não conformidades.')
@@ -403,6 +428,69 @@ export function NaoConformidadesConteudo({ tipo }: { tipo: 'inspecao' | 'auditor
     setEscolhida('')
     setConfirmandoFim(false)
     await carregar()
+  }
+
+  function abrirRemocao(n: NC) {
+    setEscolhida('')
+    setErroRemocao('')
+    setMotivoRemocao('')
+    setRemovendo(removendo === n.id ? '' : n.id)
+  }
+
+  /* A função não existe antes do SQL rodar. Em vez da mensagem crua do
+     Supabase, diz o que fazer. */
+  function traduzErroRemocao(e: { code?: string; message?: string }) {
+    if (e.code === 'PGRST202' || e.code === '42883' || /could not find the function/i.test(e.message || '')) {
+      return 'Falta rodar supabase/nc-cancelar-e-excluir.sql no Supabase.'
+    }
+    return e.message || 'Não foi possível concluir.'
+  }
+
+  async function cancelarNC(n: NC) {
+    if (salvando) return
+    if (motivoRemocao.trim().length < 5) {
+      setErroRemocao('Escreva o motivo do cancelamento.')
+      return
+    }
+    setSalvando(true)
+    setErroRemocao('')
+    const { error } = await supabase.rpc('nc_cancelar', { p_nc: n.id, p_motivo: motivoRemocao.trim() })
+    setSalvando(false)
+    if (error) {
+      setErroRemocao(traduzErroRemocao(error))
+      return
+    }
+    setLista((l) => l.map((x) => (x.id === n.id ? { ...x, situacao: 'cancelada' } : x)))
+    setMotivosCancelamento((m) => ({ ...m, [n.id]: motivoRemocao.trim() }))
+    setRemovendo('')
+    setMotivoRemocao('')
+  }
+
+  async function excluirNC(n: NC) {
+    if (salvando) return
+    if (motivoRemocao.trim().length < 5) {
+      setErroRemocao('Escreva o motivo da exclusão.')
+      return
+    }
+    if (
+      !confirm(
+        'Excluir definitivamente ' +
+          (n.codigo || 'esta não conformidade') +
+          '?\n\nEla e as ações dela saem do portal. Fica só o registro da exclusão (quem, quando, motivo e uma cópia do conteúdo). Não dá para desfazer pela tela.'
+      )
+    )
+      return
+    setSalvando(true)
+    setErroRemocao('')
+    const { error } = await supabase.rpc('nc_excluir', { p_nc: n.id, p_motivo: motivoRemocao.trim() })
+    setSalvando(false)
+    if (error) {
+      setErroRemocao(traduzErroRemocao(error))
+      return
+    }
+    setLista((l) => l.filter((x) => x.id !== n.id))
+    setRemovendo('')
+    setMotivoRemocao('')
   }
 
   async function lancarIncidente() {
@@ -1298,7 +1386,7 @@ export function NaoConformidadesConteudo({ tipo }: { tipo: 'inspecao' | 'auditor
                 Número{' '}
                 <Ajuda
                   titulo="Para que serve o número"
-                  texto="É por ele que a não conformidade é citada em ata, e-mail e auditoria, sem reler a descrição inteira. A sequência é por empresa e por ano, não repete e não pula."
+                  texto="É por ele que a não conformidade é citada em ata, e-mail e auditoria, sem reler a descrição inteira. A sequência é por empresa e por ano e não repete. Um número que falta na sequência é de uma não conformidade excluída, e a exclusão fica registrada com motivo."
                 />
               </th>
               <th>O que foi encontrado</th>
@@ -1368,12 +1456,23 @@ export function NaoConformidadesConteudo({ tipo }: { tipo: 'inspecao' | 'auditor
                       dataBr(n.prazo)
                     )}
                   </td>
-                  <td>{SITUACAO[n.situacao] || n.situacao}</td>
+                  <td>
+                    {SITUACAO[n.situacao] || n.situacao}
+                    {n.situacao === 'cancelada' && motivosCancelamento[n.id] && (
+                      <div className="nc-assunto" style={{ marginLeft: 0 }}>
+                        {motivosCancelamento[n.id]}
+                      </div>
+                    )}
+                  </td>
                   <td className="acoes">
                     <button
                       type="button"
                       className="btn btn-sm"
-                      onClick={() => (escolhida === n.id ? setEscolhida('') : abrir(n))}
+                      onClick={() => {
+                        setRemovendo('')
+                        if (escolhida === n.id) setEscolhida('')
+                        else abrir(n)
+                      }}
                     >
                       {escolhida === n.id ? 'Fechar' : 'Tratar'}
                     </button>{' '}
@@ -1383,8 +1482,70 @@ export function NaoConformidadesConteudo({ tipo }: { tipo: 'inspecao' | 'auditor
                     <a href={'/inspecoes/nc/' + n.id} className="btn btn-sm">
                       Ficha
                     </a>
+                    {interno && (
+                      <>
+                        {' '}
+                        <button type="button" className="btn btn-sm" onClick={() => abrirRemocao(n)}>
+                          {removendo === n.id ? 'Fechar' : 'Excluir'}
+                        </button>
+                      </>
+                    )}
                   </td>
                 </tr>
+                {interno && removendo === n.id && (
+                  <tr className="linha-ficha">
+                    <td colSpan={auditoria ? 6 : 8}>
+                      <div className="panel">
+                        <div className="panel-head">
+                          <div className="section-title">
+                            Tirar {n.codigo || 'esta não conformidade'} da lista
+                            <Ajuda
+                              titulo="Cancelar ou excluir"
+                              texto="Cancelar: para não conformidade real lançada por engano ou que deixou de fazer sentido. Ela continua no histórico como Cancelada, com o motivo, e sai dos indicadores. Excluir: só para teste ou duplicada. Ela e as ações dela somem do portal; fica o registro de quem excluiu, quando, por quê e uma cópia do conteúdo. Nos dois casos, se ela veio de um item reprovado, a inspeção não volta a criá-la."
+                            />
+                          </div>
+                        </div>
+                        <div className="panel-body insp-ficha">
+                          {erroRemocao && <div className="banner bad">{erroRemocao}</div>}
+                          <label>
+                            Motivo (obrigatório)
+                            <input
+                              type="text"
+                              value={motivoRemocao}
+                              placeholder="Ex.: lançada em duplicidade com a NC-2026-0001"
+                              onChange={(e) => setMotivoRemocao(e.target.value)}
+                            />
+                          </label>
+                          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                            <button
+                              type="button"
+                              className="btn"
+                              disabled={salvando || ['encerrada', 'cancelada'].includes(n.situacao)}
+                              title={
+                                n.situacao === 'encerrada'
+                                  ? 'Encerrada não se cancela: se foi engano, exclua.'
+                                  : n.situacao === 'cancelada'
+                                    ? 'Já está cancelada.'
+                                    : undefined
+                              }
+                              onClick={() => cancelarNC(n)}
+                            >
+                              Cancelar (fica no histórico)
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-perigo"
+                              disabled={salvando}
+                              onClick={() => excluirNC(n)}
+                            >
+                              Excluir definitivamente
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                )}
                 {escolhida === n.id && (
                   <tr className="linha-ficha">
                     <td colSpan={auditoria ? 6 : 8}>{ficha}</td>
