@@ -1270,6 +1270,20 @@ const manualInterno: Manual = {
         },
 
         {
+          titulo: 'Cancelar ou excluir uma inspeção',
+          texto:
+            'Só a equipe interna vê o botão Excluir na lista de Inspeções. Ele age sobre a linha inteira, ou seja, a visita com todos os checklists dela, e pede motivo obrigatório.',
+          passos: [
+            'Na linha da inspeção, clique em Excluir e escreva o motivo.',
+            'Cancelar (fica no histórico): para visita real aberta por engano. A visita e os checklists viram Cancelada, e as não conformidades geradas por ela são canceladas junto (as encerradas ficam como estão).',
+            'Excluir definitivamente: só para teste ou duplicada. A visita, os checklists, as respostas e as não conformidades geradas saem do portal. Antes, o banco guarda uma cópia em inspecao_exclusoes (e cada NC em nc_exclusoes), com quem, quando e por quê.',
+          ],
+          atencao:
+            'Inspeção com relatório emitido (código RIC) não pode ser excluída, só cancelada: o cliente já recebeu o documento com aquele código. As fotos ficam no armazenamento. Não há desfazer pela tela.',
+          link: { href: '/inspecoes', rotulo: 'Abrir Inspeções' },
+        },
+
+        {
           titulo: 'Cancelar ou excluir uma não conformidade',
           texto:
             'Só a equipe interna (atendimento, gestor e admin) vê o botão Excluir na lista de Não conformidades, de inspeção e de auditoria. Ele abre duas saídas, as duas com motivo obrigatório.',
