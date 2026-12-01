@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
 import { ComModulo } from '@/components/ModuloBloqueado'
@@ -88,6 +88,13 @@ function InspecoesConteudo() {
   const [extras, setExtras] = useState<string[]>([])
   const [localEscolhido, setLocalEscolhido] = useState('')
   const [abrindo, setAbrindo] = useState(false)
+
+  /* Cancelar ou excluir a visita (supabase/inspecoes-cancelar-e-excluir.sql).
+     Só a equipe interna vê o botão; o banco confere de novo. */
+  const [removendo, setRemovendo] = useState('')
+  const [motivoRemocao, setMotivoRemocao] = useState('')
+  const [erroRemocao, setErroRemocao] = useState('')
+  const [salvandoRemocao, setSalvandoRemocao] = useState(false)
 
   const empresaAtual = interno ? empresaFiltro : minhaEmpresa
 
@@ -377,6 +384,57 @@ function InspecoesConteudo() {
     (m) => m.ativo && (m.empresa_id === null || m.empresa_id === empresaAtual)
   )
   const locaisDaEmpresa = locais.filter((l) => l.empresa_id === empresaAtual)
+
+  function abrirRemocao(chave: string) {
+    setErroRemocao('')
+    setMotivoRemocao('')
+    setRemovendo(removendo === chave ? '' : chave)
+  }
+
+  /* A função não existe antes do SQL rodar. Em vez da mensagem crua do
+     Supabase, diz o que fazer. */
+  function traduzErroRemocao(e: { code?: string; message?: string }) {
+    if (e.code === 'PGRST202' || e.code === '42883' || /could not find the function/i.test(e.message || '')) {
+      return 'Falta rodar supabase/inspecoes-cancelar-e-excluir.sql no Supabase.'
+    }
+    return e.message || 'Não foi possível concluir.'
+  }
+
+  async function removerInspecao(
+    l: { visitaId: string | null; inspecaoId: string; checklists: number },
+    modo: 'cancelar' | 'excluir'
+  ) {
+    if (salvandoRemocao) return
+    if (motivoRemocao.trim().length < 5) {
+      setErroRemocao(modo === 'cancelar' ? 'Escreva o motivo do cancelamento.' : 'Escreva o motivo da exclusão.')
+      return
+    }
+    if (
+      modo === 'excluir' &&
+      !confirm(
+        'Excluir definitivamente esta inspeção?\n\n' +
+          (l.checklists > 1 ? 'Os ' + l.checklists + ' checklists da visita, ' : 'O checklist, ') +
+          'as respostas e as não conformidades geradas por ela saem do portal. Fica só o registro da exclusão (quem, quando, motivo e uma cópia do conteúdo). Não dá para desfazer pela tela.'
+      )
+    )
+      return
+
+    setSalvandoRemocao(true)
+    setErroRemocao('')
+    const { error } = await supabase.rpc(modo === 'cancelar' ? 'inspecao_cancelar' : 'inspecao_excluir', {
+      p_visita: l.visitaId,
+      p_inspecao: l.visitaId ? null : l.inspecaoId,
+      p_motivo: motivoRemocao.trim(),
+    })
+    setSalvandoRemocao(false)
+    if (error) {
+      setErroRemocao(traduzErroRemocao(error))
+      return
+    }
+    setRemovendo('')
+    setMotivoRemocao('')
+    await carregar()
+  }
 
   async function comecar() {
     if (abrindo) return
@@ -740,7 +798,8 @@ function InspecoesConteudo() {
           </thead>
           <tbody>
             {naPagina.map((l) => (
-              <tr key={l.chave}>
+              <Fragment key={l.chave}>
+              <tr>
                 {/* O código é o nome da visita fora do portal. Enquanto
                     o relatório não sai, a visita ainda não tem nome —
                     e a tela diz isso em vez de inventar um. */}
@@ -822,8 +881,76 @@ function InspecoesConteudo() {
                   >
                     {l.situacao === 'em_andamento' ? 'Continuar' : 'Abrir'}
                   </Link>
+                  {interno && (
+                    <>
+                      {' '}
+                      <button type="button" className="btn btn-sm" onClick={() => abrirRemocao(l.chave)}>
+                        {removendo === l.chave ? 'Fechar' : 'Excluir'}
+                      </button>
+                    </>
+                  )}
                 </td>
               </tr>
+              {interno && removendo === l.chave && (
+                <tr>
+                  <td colSpan={8}>
+                    <div className="panel">
+                      <div className="panel-head">
+                        <div className="section-title">
+                          Tirar esta inspeção da lista
+                          <Ajuda
+                            titulo="Cancelar ou excluir"
+                            texto="Cancelar: para visita real aberta por engano ou que não vai acontecer. Ela e os checklists ficam como Cancelada, com o motivo, e as não conformidades geradas são canceladas junto (as encerradas ficam). Excluir: só para teste ou duplicada. A visita, os checklists, as respostas e as não conformidades geradas somem do portal; fica o registro de quem excluiu, quando, por quê e uma cópia do conteúdo. Inspeção com relatório emitido não se exclui: o cliente já tem o documento com código."
+                          />
+                        </div>
+                      </div>
+                      <div className="panel-body insp-ficha">
+                        {erroRemocao && <div className="banner bad">{erroRemocao}</div>}
+                        <label>
+                          Motivo (obrigatório)
+                          <input
+                            type="text"
+                            value={motivoRemocao}
+                            placeholder="Ex.: inspeção de teste, aberta para treinar a equipe"
+                            onChange={(e) => setMotivoRemocao(e.target.value)}
+                          />
+                        </label>
+                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            className="btn"
+                            disabled={salvandoRemocao || l.situacao === 'cancelada'}
+                            title={l.situacao === 'cancelada' ? 'Já está cancelada.' : undefined}
+                            onClick={() => removerInspecao(l, 'cancelar')}
+                          >
+                            Cancelar (fica no histórico)
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-perigo"
+                            disabled={salvandoRemocao || !!l.emitido}
+                            title={
+                              l.emitido
+                                ? 'Relatório ' + l.emitido.codigo + ' já emitido: documento entregue não se exclui. Use Cancelar.'
+                                : undefined
+                            }
+                            onClick={() => removerInspecao(l, 'excluir')}
+                          >
+                            Excluir definitivamente
+                          </button>
+                        </div>
+                        {l.emitido && (
+                          <p className="ajuda-linha">
+                            Esta visita já tem o relatório {l.emitido.codigo}. Ela pode ser cancelada,
+                            mas não excluída.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              )}
+              </Fragment>
             ))}
           </tbody>
         </table>
