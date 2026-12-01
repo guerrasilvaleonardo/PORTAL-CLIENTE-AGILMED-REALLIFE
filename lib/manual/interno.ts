@@ -1270,6 +1270,21 @@ const manualInterno: Manual = {
         },
 
         {
+          titulo: 'Cancelar ou excluir uma não conformidade',
+          texto:
+            'Só a equipe interna (atendimento, gestor e admin) vê o botão Excluir na lista de Não conformidades, de inspeção e de auditoria. Ele abre duas saídas, as duas com motivo obrigatório.',
+          passos: [
+            'Na linha da NC, clique em Excluir e escreva o motivo.',
+            'Cancelar (fica no histórico): para NC real lançada por engano ou que deixou de fazer sentido. Ela vira Cancelada, mostra o motivo na coluna Situação, sai de "Só as que faltam tratar" e dos indicadores. As ações abertas dela são canceladas junto e param de cobrar prazo em Planos de ação. NC Encerrada não se cancela.',
+            'Excluir definitivamente: só para teste ou duplicada. A NC e as ações dela saem do portal. Antes, o banco guarda em nc_exclusoes uma cópia completa, com quem excluiu, quando e por quê.',
+            'Nos dois casos, se a NC veio de um item reprovado, a inspeção não volta a criá-la quando for salva de novo.',
+          ],
+          atencao:
+            'O número da NC excluída não é reaproveitado: a próxima NC continua a sequência, e o buraco é explicado pelo registro de exclusão. Não há desfazer pela tela; para recuperar, a cópia está em nc_exclusoes, no Supabase. O cliente não cancela nem exclui.',
+          link: { href: '/inspecoes/nc', rotulo: 'Abrir Não conformidades' },
+        },
+
+        {
           titulo: 'Planos de ação e os relatórios',
           texto:
             'Uma não conformidade pode ter várias ações, de tipos diferentes. A ação nasce dentro da NC, junto da causa que a justifica; esta tela é para acompanhar o que está parado onde.',
