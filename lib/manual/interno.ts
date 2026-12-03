@@ -590,7 +590,7 @@ const manualInterno: Manual = {
           },
           passos: [
             'Até 3 estrelas por chamado: 1 por resolver dentro do prazo (no limite exato também conta) e até 2 pela avaliação de quem pediu. Ruim ou sem avaliação: +0. Nos chamados internos (empresa Real Life SSMA), quem avalia é o solicitante da equipe; ninguém avalia chamado em que é o responsável nem chamado cujas estrelas recebeu.',
-            'Abas: Mensal (pódio e ranking do mês), Anual (estrelas acumuladas do ano; o vencedor só aparece quando a gestão revelar o resultado pelo índice final), Meu painel (seus chamados e estrelas, com a empresa de cada chamado — é ela que avaliou o seu atendimento), Reconhecimento do mês e Gestão do programa (essas duas, só gestor e admin).',
+            'Abas: Mensal (pódio e ranking do mês), Anual (estrelas acumuladas do ano; o vencedor só aparece quando a gestão revelar o resultado pelo índice final), Meu painel (seus chamados e estrelas, com a empresa de cada chamado — é ela que avaliou o seu atendimento), Clientes (estrelas das empresas clientes, Fase 1, só a equipe vê), Reconhecimento do mês e Gestão do programa (essas duas, só gestor e admin).',
             'Todo mês você recebe, da gestão, um e-mail individual de reconhecimento com os seus números do mês anterior (estrelas, chamados resolvidos, no prazo e avaliações). Ele nunca traz a sua posição no ano. Responder o e-mail fala direto com quem enviou.',
           ],
         },
@@ -638,6 +638,27 @@ const manualInterno: Manual = {
           atencao: 'O e-mail mensal nunca traz posição ou estrelas acumuladas do ano: o resultado anual só é revelado no fechamento.',
           dica: 'Prefira destacar qualidade e casos difíceis, não volume. Ex.: "o chamado #493, que você resolveu em 2 horas e o cliente avaliou como Excelente".',
           link: { href: '/estrelas?aba=reconhecimento', rotulo: 'Abrir Reconhecimento do mês' },
+        },
+        {
+          titulo: 'Estrelas dos clientes (Fase 1, só a equipe vê)',
+          tela: {
+            url: '/estrelas?aba=clientes',
+            blocos: [
+              menu('Estrelas'),
+              { t: 'botoes', n: 1, itens: [{ rotulo: 'Clientes', primario: true }] },
+              { t: 'cartoes', n: 2, itens: [{ titulo: '★ Resposta', texto: '+1 por responder "Aguardando cliente" em até 2 dias úteis' }, { titulo: '★ Avaliação', texto: '+1 por avaliar o chamado (qualquer nota)' }, { titulo: '★★ Renovação', texto: '+2 por pedir renovação de documento SST com mais de 60 dias de antecedência' }, { titulo: '★★ Certificados', texto: '+2 no mês com 90% ou mais dos certificados em dia' }] },
+            ],
+          },
+          passos: [
+            'A aba Clientes mostra, por empresa, as estrelas que o cliente ganha por se comportar como parceiro. É a Fase 1, de calibração: o cliente NÃO vê nada disso, nem no portal nem por e-mail.',
+            'Critérios: responder em "Aguardando cliente" em até 2 dias úteis (+1); avaliar o chamado, com qualquer nota (+1); pedir renovação de Documento SST mais de 60 dias antes do prazo (+2, uma vez por documento); mês fechado com 90% ou mais dos certificados em dia (+2, só empresas com Certificados ou Treinamentos). Cobrança por falta de retorno aparece como indicador, sem estrela.',
+            'Ficam fora: empresa interna, chamado cancelado, certificados de desligados e certificados com validade não informada.',
+            'Clique em "Ver" para os eventos da empresa, com link para cada chamado. A tabela "Evolução mês a mês" mostra o ano escolhido.',
+            'As estrelas são calculadas na hora a partir do portal. Só o Leonardo ajusta os pesos e estorna eventos, sempre com justificativa; mudar um peso recalcula todo o período, e o estorno pode ser desfeito.',
+          ],
+          atencao: 'Só conta a resposta que o cliente escreve no próprio chamado. Retorno por telefone ou WhatsApp não gera estrela para o cliente: sempre que possível, peça para ele responder pelo portal.',
+          dica: 'A nota da avaliação nunca muda as estrelas do cliente (Ruim também vale +1). Assim ninguém tem motivo para inflar a nota que dá à equipe.',
+          link: { href: '/estrelas?aba=clientes', rotulo: 'Abrir Estrelas dos clientes' },
         },
       ],
     },
