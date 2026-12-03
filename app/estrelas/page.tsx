@@ -670,7 +670,7 @@ function AbaMeuPainel({
 
       const { data: h } = await supabase
         .from('estrelas_lancamentos')
-        .select('chamado_id, resolvido_em, dentro_prazo, estrelas_prazo, nota, estrelas_avaliacao, situacao, motivo, chamados(numero, assunto)')
+        .select('chamado_id, resolvido_em, dentro_prazo, estrelas_prazo, nota, estrelas_avaliacao, situacao, motivo, chamados(numero, assunto, empresas(nome_fantasia, razao_social))')
         .eq('atendente_id', pessoa)
         .gte('resolvido_em', a.inicio + 'T00:00:00-03:00')
         .order('resolvido_em', { ascending: false })
@@ -706,7 +706,9 @@ function AbaMeuPainel({
     { rotulo: 'Minha avaliação média (1 a 3)', valor: media(anual?.media_nota) },
   ]
 
-  const grade = '90px 120px minmax(160px, 2fr) 130px 120px 90px 100px 80px minmax(150px, 1.5fr)'
+  /* A empresa do chamado é quem avaliou: a avaliação é feita pelo cliente que abriu. */
+  const grade = '90px minmax(150px, 1.3fr) 120px minmax(160px, 2fr) 130px 120px 90px 100px 80px minmax(150px, 1.5fr)'
+  const largura = 1260
 
   return (
     <>
@@ -732,8 +734,9 @@ function AbaMeuPainel({
       <div className="section-title">Histórico de {hoje.ano}</div>
       <div className="table-wrap">
         <div className="table-scroll">
-          <div className="trow thead" style={{ gridTemplateColumns: grade, minWidth: 1100 }}>
+          <div className="trow thead" style={{ gridTemplateColumns: grade, minWidth: largura }}>
             <span>Chamado</span>
+            <span>Empresa</span>
             <span>Resolução</span>
             <span>Assunto</span>
             <span>Prazo</span>
@@ -753,9 +756,10 @@ function AbaMeuPainel({
                 key={h.chamado_id}
                 href={'/atendimento/' + h.chamado_id}
                 className="trow"
-                style={{ gridTemplateColumns: grade, minWidth: 1100, color: 'inherit', textDecoration: 'none' }}
+                style={{ gridTemplateColumns: grade, minWidth: largura, color: 'inherit', textDecoration: 'none' }}
               >
                 <span className="tcode">#{h.chamados?.numero ?? '—'}</span>
+                <span>{h.chamados?.empresas?.nome_fantasia || h.chamados?.empresas?.razao_social || '—'}</span>
                 <span className="tmuted">{formatarDataHora(h.resolvido_em)}</span>
                 <span>{h.chamados?.assunto || '—'}</span>
                 <span>
@@ -1103,7 +1107,7 @@ function AbaGestao({
       supabase.from('estrelas_fechamentos').select('*').order('ano', { ascending: false }),
       supabase
         .from('chamado_avaliacoes')
-        .select('chamado_id, nota, comentario, created_at, acompanhado_em, acompanhamento, chamados(numero, assunto, responsavel_id)')
+        .select('chamado_id, nota, comentario, created_at, acompanhado_em, acompanhamento, chamados(numero, assunto, responsavel_id, empresas(nome_fantasia, razao_social))')
         .eq('nota', 1)
         .order('created_at', { ascending: false })
         .limit(50),
@@ -1515,6 +1519,7 @@ function AbaGestao({
             <div key={r.chamado_id} style={{ display: 'flex', flexDirection: 'column', gap: 6, borderBottom: '1px solid var(--border)', paddingBottom: 10 }}>
               <div style={{ fontSize: 14 }}>
                 <Link href={'/atendimento/' + r.chamado_id}><strong>#{r.chamados?.numero}</strong></Link> — {r.chamados?.assunto} ·
+                empresa: {r.chamados?.empresas?.nome_fantasia || r.chamados?.empresas?.razao_social || '—'} ·
                 atendente: {r.atendente} · {formatarDataHora(r.created_at)}
               </div>
               {r.comentario && <em style={{ fontSize: 13, color: 'var(--ink-muted)' }}>“{r.comentario}”</em>}
