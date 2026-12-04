@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { supabase } from '@/lib/supabase'
 
 /*
@@ -42,6 +42,8 @@ type Grau = {
 
 type Fase = { fase: number; nome: string; pergunta: string }
 
+type Catalogo = { grau: number; fase: number; titulo: string; evidencia: string; regra: string; entrega: string }
+
 const GRAUS_POR_FASE = [7, 7, 7, 7, 5]
 
 const ROTULO: Record<Grau['situacao'], { texto: string; pill: string }> = {
@@ -59,6 +61,7 @@ function semInstalacao(e: any) {
 export default function AbaJornada({ podeDecidir }: { podeDecidir: boolean }) {
   const [resumo, setResumo] = useState<Resumo[]>([])
   const [fases, setFases] = useState<Fase[]>([])
+  const [catalogo, setCatalogo] = useState<Catalogo[]>([])
   const [aberta, setAberta] = useState<string | null>(null)
   const [graus, setGraus] = useState<Grau[]>([])
   const [busca, setBusca] = useState('')
@@ -80,9 +83,10 @@ export default function AbaJornada({ podeDecidir }: { podeDecidir: boolean }) {
       setCarregando(true)
       setErro('')
       try {
-        const [r, f] = await Promise.all([
+        const [r, f, c] = await Promise.all([
           supabase.rpc('jornada_resumo'),
           supabase.from('jornada_fases').select('fase, nome, pergunta').order('fase'),
+          supabase.from('jornada_graus').select('grau, fase, titulo, evidencia, regra, entrega').order('grau'),
         ])
         if (!ativo) return
         if (r.error) {
@@ -92,6 +96,7 @@ export default function AbaJornada({ podeDecidir }: { podeDecidir: boolean }) {
         setInstalado(true)
         setResumo((r.data || []) as Resumo[])
         setFases((f.data || []) as Fase[])
+        setCatalogo((c.data || []) as Catalogo[])
       } catch (e: any) {
         if (ativo) setErro(e?.message || 'Não foi possível carregar a jornada.')
       } finally {
@@ -196,6 +201,8 @@ export default function AbaJornada({ podeDecidir }: { podeDecidir: boolean }) {
         <strong>Jornada de Maturidade em Gestão Preventiva — 1ª versão, só a equipe vê.</strong> 33 graus em 5 fases
         (Real Life + ÁgilMed). Grau só com evidência; o grau não atesta conformidade com as NRs.
       </div>
+
+      <ComoFuncionaJornada fases={fases} catalogo={catalogo} />
 
       {erro && <div className="banner bad">{erro}</div>}
       {aviso && <div className="banner good">{aviso}</div>}
@@ -354,5 +361,153 @@ function DetalheJornada({
         </div>
       ))}
     </div>
+  )
+}
+
+/*
+ * Guia para a equipe interna. Fica no topo da aba, recolhido; abre na
+ * primeira visita de cada pessoa (lembrado no navegador).
+ */
+const CHAVE_GUIA = 'jornada-guia-visto'
+
+function ComoFuncionaJornada({ fases, catalogo }: { fases: Fase[]; catalogo: Catalogo[] }) {
+  const [aberto, setAberto] = useState(false)
+
+  useEffect(() => {
+    try {
+      if (!window.localStorage.getItem(CHAVE_GUIA)) {
+        setAberto(true)
+        window.localStorage.setItem(CHAVE_GUIA, '1')
+      }
+    } catch {
+      /* navegador sem armazenamento: fica recolhido */
+    }
+  }, [])
+
+  const p: CSSProperties = { margin: '0 0 8px', fontSize: 14, lineHeight: 1.55 }
+  const h: CSSProperties = { margin: '14px 0 6px', fontSize: 14, fontWeight: 800 }
+  const cel: CSSProperties = { padding: '4px 8px', borderBottom: '1px solid var(--border)', verticalAlign: 'top' }
+
+  return (
+    <details
+      className="panel como-funciona"
+      open={aberto}
+      onToggle={(e) => setAberto((e.target as HTMLDetailsElement).open)}
+    >
+      <summary className="panel-head" style={{ cursor: 'pointer' }}>
+        <span className="section-title">Como funciona a Jornada (guia da equipe)</span>
+      </summary>
+      <div className="panel-body" style={{ maxWidth: 980 }}>
+        <p style={p}>
+          <strong>Em uma frase:</strong> cada empresa cliente percorre 33 graus de maturidade em gestão preventiva,
+          em 5 fases, cobrindo o que a Real Life e a ÁgilMed entregam. O grau mede o que a empresa já tem implantado
+          e comprovado, nunca o que ela comprou.
+        </p>
+        <p style={p}>
+          A referência técnica é a Curva de Bradley (reativo → dependente → independente → interdependente) e a
+          Escada de Cultura de Segurança de Hudson. Nesta 1ª versão, <strong>só a equipe vê</strong>: não mostre
+          nem envie a jornada ao cliente ainda.
+        </p>
+
+        <div style={h}>As 5 fases</div>
+        <table style={{ borderCollapse: 'collapse', fontSize: 13, width: '100%' }}>
+          <thead>
+            <tr>
+              <th style={{ ...cel, textAlign: 'left' }}>Fase</th>
+              <th style={{ ...cel, textAlign: 'left' }}>Graus</th>
+              <th style={{ ...cel, textAlign: 'left' }}>Pergunta que responde</th>
+            </tr>
+          </thead>
+          <tbody>
+            {fases.map((f, i) => (
+              <tr key={f.fase}>
+                <td style={cel}><strong>{f.fase}. {f.nome}</strong></td>
+                <td style={cel}>{[1, 8, 15, 22, 29][i]} a {[7, 14, 21, 28, 33][i]}</td>
+                <td style={cel}>{f.pergunta}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p style={{ ...p, marginTop: 8 }}>
+          A <strong>fase atual</strong> é a primeira fase que ainda tem algum grau em aberto. Para a empresa passar de
+          fase, todos os graus da fase anterior precisam estar cumpridos ou marcados como &quot;não se aplica&quot;.
+        </p>
+
+        <div style={h}>O que significa cada situação</div>
+        <ul style={{ margin: 0, paddingLeft: 18, fontSize: 14, lineHeight: 1.6 }}>
+          <li><span className="pill good">Cumprido</span> há evidência válida (no portal ou validada pelo responsável técnico).</li>
+          <li><span className="pill neutro">Não se aplica</span> o responsável técnico registrou, com justificativa, que o grau não vale para a empresa (ex.: sem climatização, sem atividade licenciável).</li>
+          <li><span className="pill bad">Em aberto</span> falta a evidência ou ela venceu. O detalhe ao lado diz o motivo.</li>
+          <li><span className="pill warn">Aguarda RT</span> o portal não consegue medir sozinho: o responsável técnico precisa decidir.</li>
+        </ul>
+        <p style={{ ...p, marginTop: 8 }}>
+          Documento ou certificado vencido derruba o grau na hora; ao renovar e cadastrar, o grau volta sozinho.
+        </p>
+
+        <div style={h}>Os 33 graus e como cada um conta</div>
+        {fases.map((f) => (
+          <div key={f.fase} style={{ marginBottom: 10 }}>
+            <div style={{ fontSize: 13, fontWeight: 700, margin: '6px 0 4px' }}>Fase {f.fase} · {f.nome}</div>
+            <table style={{ borderCollapse: 'collapse', fontSize: 13, width: '100%' }}>
+              <tbody>
+                {catalogo
+                  .filter((g) => g.fase === f.fase)
+                  .map((g) => (
+                    <tr key={g.grau}>
+                      <td style={{ ...cel, width: 36, fontWeight: 800 }}>{g.grau}</td>
+                      <td style={cel}>{g.titulo}</td>
+                      <td style={{ ...cel, width: 230, color: 'var(--ink-muted)' }}>{g.evidencia}</td>
+                      <td style={{ ...cel, width: 130 }}>
+                        {g.regra === 'rt' ? 'Responsável técnico' : 'Automático'}
+                      </td>
+                      <td style={{ ...cel, width: 130, color: 'var(--ink-muted)' }}>{g.entrega}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+        ))}
+
+        <div style={h}>O que a equipe faz no dia a dia</div>
+        <ol style={{ margin: 0, paddingLeft: 20, fontSize: 14, lineHeight: 1.6 }}>
+          <li>
+            <strong>Cadastre todo documento entregue em Documentos SST</strong>, com o tipo certo e o vencimento: PGR,
+            PCMSO, LTCAT e laudos, licença ou laudo do Corpo de Bombeiros, licença ambiental, AEP/AET, PCA, PPR, PMOC e
+            análise da qualidade do ar (QAI). Documento fora do portal não conta.
+          </li>
+          <li>
+            <strong>Registre certificados com tipo e validade</strong> e marque os colaboradores desligados. Isso
+            alimenta os graus de CIPA, brigada e 90% dos treinamentos em dia.
+          </li>
+          <li>
+            <strong>Use os módulos de EPI e Inspeções</strong> nas empresas que contrataram: entregas com CA válido,
+            inspeções concluídas e não conformidades tratadas no prazo.
+          </li>
+          <li>
+            <strong>Peça ao cliente que responda pelo portal</strong>, e não por WhatsApp ou telefone. Só a resposta no
+            chamado conta para o grau 14 (parceria).
+          </li>
+          <li>
+            <strong>Evidência que não cabe no portal</strong> (recibo do eSocial, OS assinadas, DDS, SIPAT, auditoria):
+            anexe ao chamado da empresa e avise o Leonardo para validar o grau.
+          </li>
+          <li>
+            <strong>Use a jornada na conversa interna sobre o cliente:</strong> o próximo grau em aberto mostra o
+            próximo passo natural da empresa e o serviço que ajuda a chegar lá.
+          </li>
+        </ol>
+
+        <div style={h}>Cuidados</div>
+        <ul style={{ margin: 0, paddingLeft: 18, fontSize: 14, lineHeight: 1.6 }}>
+          <li>O grau mede maturidade da gestão e <strong>não atesta conformidade com as NRs</strong>. Nunca diga a um cliente que &quot;está em dia com a lei&quot; por causa do grau.</li>
+          <li>Grau não se vende: contratar um serviço não dá o grau; implantar e manter, sim.</li>
+          <li>Não compare clientes entre si nem cite a situação de uma empresa para outra.</li>
+          <li>
+            Só o Leonardo (responsável técnico) registra &quot;Cumprido&quot;, &quot;Não se aplica&quot; ou &quot;Em aberto&quot; e desfaz decisões. Toda decisão exige
+            justificativa e fica no histórico; nada é apagado.
+          </li>
+        </ul>
+      </div>
+    </details>
   )
 }
