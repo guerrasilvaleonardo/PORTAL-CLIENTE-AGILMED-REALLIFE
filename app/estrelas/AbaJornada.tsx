@@ -71,6 +71,8 @@ export default function AbaJornada({ podeDecidir }: { podeDecidir: boolean }) {
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
   const [versao, setVersao] = useState(0)
+  /* null = SQL da página do cliente (jornada-cliente.sql) ainda não rodou. */
+  const [visivel, setVisivel] = useState<boolean | null>(null)
 
   const nomeFase = useCallback(
     (n: number) => (n >= 6 ? 'Jornada completa' : fases.find((f) => f.fase === n)?.nome || 'Fase ' + n),
@@ -83,11 +85,13 @@ export default function AbaJornada({ podeDecidir }: { podeDecidir: boolean }) {
       setCarregando(true)
       setErro('')
       try {
-        const [r, f, c] = await Promise.all([
+        const [r, f, c, v] = await Promise.all([
           supabase.rpc('jornada_resumo'),
           supabase.from('jornada_fases').select('fase, nome, pergunta').order('fase'),
           supabase.from('jornada_graus').select('grau, fase, titulo, evidencia, regra, entrega').order('grau'),
+          supabase.from('jornada_configuracao').select('visivel_cliente').maybeSingle(),
         ])
+        if (ativo) setVisivel(v.error ? null : !!(v.data as any)?.visivel_cliente)
         if (!ativo) return
         if (r.error) {
           if (semInstalacao(r.error)) return setInstalado(false)
@@ -172,6 +176,23 @@ export default function AbaJornada({ podeDecidir }: { podeDecidir: boolean }) {
     setVersao((v) => v + 1)
   }
 
+  async function alternarVisibilidade() {
+    const ligar = !visivel
+    const motivo = window.prompt(
+      ligar
+        ? 'Liberar "Sua Jornada" para TODOS os clientes. Justificativa (mínimo de 5 caracteres):'
+        : 'Esconder "Sua Jornada" dos clientes. Justificativa (mínimo de 5 caracteres):',
+      ''
+    )
+    if (motivo === null) return
+    setErro('')
+    setAviso('')
+    const { error } = await supabase.rpc('jornada_definir_visibilidade', { p_visivel: ligar, p_motivo: motivo })
+    if (error) return setErro(error.message)
+    setAviso(ligar ? 'A página "Sua Jornada" está liberada para os clientes.' : 'A página "Sua Jornada" foi escondida dos clientes.')
+    setVersao((n) => n + 1)
+  }
+
   async function desfazer(g: Grau) {
     if (!g.validacao_id) return
     const motivo = window.prompt(`Desfazer a decisão do grau ${g.grau}. Motivo (mínimo de 5 caracteres):`, '')
@@ -193,16 +214,36 @@ export default function AbaJornada({ podeDecidir }: { podeDecidir: boolean }) {
     )
   }
 
-  const grade = 'minmax(200px, 1.6fr) minmax(130px, 1fr) 90px repeat(5, 56px) 90px 90px'
+  const grade = 'minmax(200px, 1.6fr) minmax(130px, 1fr) 90px repeat(5, 56px) 90px 230px'
 
   return (
     <>
       <div className="banner" style={{ background: 'var(--amber-tint)', color: 'var(--amber)' }}>
-        <strong>Jornada de Maturidade em Gestão Preventiva — 1ª versão, só a equipe vê.</strong> 33 graus em 5 fases
+        <strong>Jornada de Maturidade em Gestão Preventiva.</strong> 33 graus em 5 fases
         (Real Life + ÁgilMed). Grau só com evidência; o grau não atesta conformidade com as NRs.
       </div>
 
       <ComoFuncionaJornada fases={fases} catalogo={catalogo} />
+
+      {visivel !== null && (
+        <div
+          className={'banner' + (visivel ? ' good' : '')}
+          style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}
+        >
+          <span style={{ flex: '1 1 360px' }}>
+            {visivel ? (
+              <><strong>Visível para os clientes.</strong> Cada cliente vê só a própria empresa em &quot;Sua Jornada&quot;.</>
+            ) : (
+              <><strong>Escondida dos clientes.</strong> Use &quot;Ver como o cliente&quot; em cada empresa para conferir antes de liberar.</>
+            )}
+          </span>
+          {podeDecidir && (
+            <button type="button" className="btn btn-sm" onClick={alternarVisibilidade}>
+              {visivel ? 'Esconder dos clientes' : 'Liberar para os clientes'}
+            </button>
+          )}
+        </div>
+      )}
 
       {erro && <div className="banner bad">{erro}</div>}
       {aviso && <div className="banner good">{aviso}</div>}
@@ -261,6 +302,18 @@ export default function AbaJornada({ podeDecidir }: { podeDecidir: boolean }) {
                   ))}
                   <span className="mono" style={{ textAlign: 'right' }}>{l.pendentes_rt}</span>
                   <span style={{ textAlign: 'right' }}>
+                    {visivel !== null && (
+                      <a
+                        href={'/jornada?empresa=' + l.empresa_id}
+                        target="_blank"
+                        rel="noopener"
+                        className="btn btn-sm"
+                        style={{ marginRight: 6 }}
+                        title="Abre a página Sua Jornada como esta empresa vê"
+                      >
+                        Ver como o cliente
+                      </a>
+                    )}
                     <button
                       type="button"
                       className="btn btn-sm"
@@ -405,8 +458,10 @@ function ComoFuncionaJornada({ fases, catalogo }: { fases: Fase[]; catalogo: Cat
         </p>
         <p style={p}>
           A referência técnica é a Curva de Bradley (reativo → dependente → independente → interdependente) e a
-          Escada de Cultura de Segurança de Hudson. Nesta 1ª versão, <strong>só a equipe vê</strong>: não mostre
-          nem envie a jornada ao cliente ainda.
+          Escada de Cultura de Segurança de Hudson. O cliente vê a própria jornada na página <strong>Sua Jornada</strong>{' '}
+          só quando o Leonardo liberar (chave logo abaixo deste guia). Enquanto estiver escondida, não mostre nem
+          envie a jornada ao cliente. Ele nunca vê outras empresas nem as justificativas internas do responsável
+          técnico; graus que esperam o RT aparecem para ele como &quot;Em avaliação&quot;.
         </p>
 
         <div style={h}>As 5 fases</div>

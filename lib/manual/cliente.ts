@@ -746,6 +746,36 @@ const manualCliente: Manual = {
     },
 
     {
+      id: 'jornada',
+      titulo: 'Sua Jornada',
+      rotas: ['/jornada'],
+      slides: [
+        {
+          titulo: 'Sua Jornada de Gestão Preventiva',
+          texto: 'Mostra, grau a grau, a maturidade da gestão de saúde, segurança e meio ambiente da sua empresa. Aparece no menu quando a Real Life libera a página.',
+          tela: {
+            url: '/jornada',
+            blocos: [
+              { t: 'menu', itens: ['Início', 'Chamados', 'Sua Jornada', 'Certificados', 'Documentos SST', 'Treinamentos'], ativo: 'Sua Jornada' },
+              { t: 'topo', sobre: 'Jornada de Maturidade em Gestão Preventiva', titulo: 'Sua Jornada' },
+              { t: 'stats', n: 1, itens: [{ rotulo: 'Graus conquistados', valor: '11 de 33', tom: 'bom' }, { rotulo: 'Fase atual', valor: '2 · Estruturação' }, { rotulo: 'Para renovar', valor: '1', tom: 'ruim' }] },
+              { t: 'cartoes', n: 2, itens: [{ titulo: '1 · Fundação legal', texto: 'Concluída' }, { titulo: '2 · Estruturação', texto: 'Você está aqui' }, { titulo: '3 · Controle', texto: 'Próxima' }] },
+              { t: 'botoes', n: 3, itens: [{ rotulo: 'Pedir ajuda com este grau', primario: true }] },
+            ],
+          },
+          passos: [
+            'São 33 graus em 5 fases: Fundação legal, Estruturação, Controle, Cultura e Excelência. Você muda de fase quando conclui todos os graus da fase atual.',
+            'Cada grau é conquistado com evidência: documento vigente, certificado válido ou registro no portal. Documento ou certificado vencido faz o grau cair até ser renovado.',
+            'Situações: Conquistado; Renovar (havia evidência e ela venceu); A conquistar; Em avaliação (a Real Life está conferindo as evidências); Não se aplica à sua empresa.',
+            '"Próximo passo" mostra o grau mais perto de ser conquistado. "Pedir ajuda" e "Pedir renovação" abrem um chamado já preenchido com o grau.',
+            'Clique numa fase da trilha para ver os graus dela.',
+          ],
+          atencao: 'A jornada mede a maturidade da gestão da sua empresa junto à Real Life e à ÁgilMed. Ela não substitui nem atesta o cumprimento das Normas Regulamentadoras ou da legislação ambiental.',
+        },
+      ],
+    },
+
+    {
       id: 'conversas',
       titulo: 'Conversas',
       rotas: ['/equipe'],
