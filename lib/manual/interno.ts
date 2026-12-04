@@ -590,7 +590,7 @@ const manualInterno: Manual = {
           },
           passos: [
             'Até 3 estrelas por chamado: 1 por resolver dentro do prazo (no limite exato também conta) e até 2 pela avaliação de quem pediu. Ruim ou sem avaliação: +0. Nos chamados internos (empresa Real Life SSMA), quem avalia é o solicitante da equipe; ninguém avalia chamado em que é o responsável nem chamado cujas estrelas recebeu.',
-            'Abas: Mensal (pódio e ranking do mês), Anual (estrelas acumuladas do ano; o vencedor só aparece quando a gestão revelar o resultado pelo índice final), Meu painel (seus chamados e estrelas, com a empresa de cada chamado — é ela que avaliou o seu atendimento), Clientes (estrelas das empresas clientes, Fase 1, só a equipe vê), Reconhecimento do mês e Gestão do programa (essas duas, só gestor e admin).',
+            'Abas: Mensal (pódio e ranking do mês), Anual (estrelas acumuladas do ano; o vencedor só aparece quando a gestão revelar o resultado pelo índice final), Meu painel (seus chamados e estrelas, com a empresa de cada chamado — é ela que avaliou o seu atendimento), Clientes (estrelas das empresas clientes, Fase 1, só a equipe vê), Jornada (33 graus de maturidade por empresa cliente, só a equipe vê), Reconhecimento do mês e Gestão do programa (essas duas, só gestor e admin).',
             'Todo mês você recebe, da gestão, um e-mail individual de reconhecimento com os seus números do mês anterior (estrelas, chamados resolvidos, no prazo e avaliações). Ele nunca traz a sua posição no ano. Responder o e-mail fala direto com quem enviou.',
           ],
         },
@@ -659,6 +659,25 @@ const manualInterno: Manual = {
           atencao: 'Só conta a resposta que o cliente escreve no próprio chamado. Retorno por telefone ou WhatsApp não gera estrela para o cliente: sempre que possível, peça para ele responder pelo portal.',
           dica: 'A nota da avaliação nunca muda as estrelas do cliente (Ruim também vale +1). Assim ninguém tem motivo para inflar a nota que dá à equipe.',
           link: { href: '/estrelas?aba=clientes', rotulo: 'Abrir Estrelas dos clientes' },
+        },
+        {
+          titulo: 'Jornada de Maturidade dos clientes (1ª versão, só a equipe vê)',
+          tela: {
+            url: '/estrelas?aba=jornada',
+            blocos: [
+              menu('Estrelas'),
+              { t: 'botoes', n: 1, itens: [{ rotulo: 'Jornada', primario: true }] },
+              { t: 'cartoes', n: 2, itens: [{ titulo: 'Fase 1 · Fundação legal', texto: 'Graus 1 a 7' }, { titulo: 'Fase 2 · Estruturação', texto: 'Graus 8 a 14' }, { titulo: 'Fase 3 · Controle', texto: 'Graus 15 a 21' }, { titulo: 'Fase 4 · Cultura', texto: 'Graus 22 a 28' }, { titulo: 'Fase 5 · Excelência', texto: 'Graus 29 a 33' }] },
+            ],
+          },
+          passos: [
+            'Cada empresa cliente percorre 33 graus em 5 fases, cobrindo o que a Real Life e a ÁgilMed entregam. O cliente ainda não vê a jornada.',
+            'Graus automáticos: PGR, PCMSO, laudos, licença do Corpo de Bombeiros e ambiental, ergonomia e qualidade do ar (Documentos SST vigentes), CIPA, brigada e 90% dos certificados em dia, EPI, inspeções, nenhum documento vencido e parceria (estrelas). Documento vencido derruba o grau na hora.',
+            'Os demais graus esperam o responsável técnico, que registra Cumprido, Não se aplica ou Em aberto, sempre com justificativa e, se quiser, uma data de validade. A decisão do RT vale sobre o cálculo automático; Desfazer devolve o grau ao cálculo, e nada é apagado.',
+            'A fase atual é a primeira fase com algum grau em aberto. Clique em Ver para os 33 graus da empresa, com o motivo de cada situação.',
+          ],
+          atencao: 'O grau mede maturidade da gestão e nunca atesta conformidade com as NRs. Licenças e laudos novos (PMOC, análise do ar) precisam ser cadastrados em Documentos SST para contar.',
+          link: { href: '/estrelas?aba=jornada', rotulo: 'Abrir Jornada dos clientes' },
         },
       ],
     },
