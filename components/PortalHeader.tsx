@@ -202,6 +202,9 @@ export default function PortalHeader({ children }: { children?: React.ReactNode 
   const chamadosNovos = Object.keys(useChamadosNaoLidos(!carregando && !!marca)).length
   /* Ferramentas cobradas à parte: cadeado no menu do cliente sem contratação. */
   const modulos = useModulos()
+  /* "Sua Jornada" só aparece no menu do cliente quando a gestão liga a
+     chave (jornada_cliente_disponivel). Sem o SQL, fica escondido. */
+  const [jornadaCliente, setJornadaCliente] = useState(false)
   const MODULO_DA_ROTA: Record<string, Modulo> = { '/certificados': 'certificados', '/treinamentos': 'treinamentos', '/documentos': 'documentos', '/epi': 'epi', '/inspecoes': 'inspecoes', '/auditorias': 'auditoria', '/implantacao': 'implantacao' }
 
   useEffect(() => {
@@ -293,6 +296,11 @@ export default function PortalHeader({ children }: { children?: React.ReactNode 
         }
 
         setInterno(PERFIS_INTERNOS.includes(perfil?.perfil || ''))
+        if (!PERFIS_INTERNOS.includes(perfil?.perfil || '')) {
+          supabase
+            .rpc('jornada_cliente_disponivel')
+            .then(({ data, error }) => setJornadaCliente(!error && data === true))
+        }
         setMarca(marcaEmpresa)
 
         /*
@@ -429,6 +437,7 @@ export default function PortalHeader({ children }: { children?: React.ReactNode 
     : [
         { href: '/', rotulo: 'Início' },
         { href: '/chamados', rotulo: 'Chamados' },
+        ...(jornadaCliente ? [{ href: '/jornada', rotulo: 'Sua Jornada' }] : []),
         /* Cadastro de apoio, não cobrado: alimenta certificados e, depois, a entrega de EPI. */
         { href: '/colaboradores', rotulo: 'Colaboradores' },
         { href: '/epi', rotulo: 'EPI' },

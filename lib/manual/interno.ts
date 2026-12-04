@@ -661,7 +661,7 @@ const manualInterno: Manual = {
           link: { href: '/estrelas?aba=clientes', rotulo: 'Abrir Estrelas dos clientes' },
         },
         {
-          titulo: 'Jornada de Maturidade dos clientes (1ª versão, só a equipe vê)',
+          titulo: 'Jornada de Maturidade dos clientes',
           tela: {
             url: '/estrelas?aba=jornada',
             blocos: [
@@ -671,12 +671,13 @@ const manualInterno: Manual = {
             ],
           },
           passos: [
-            'Cada empresa cliente percorre 33 graus em 5 fases, cobrindo o que a Real Life e a ÁgilMed entregam. O cliente ainda não vê a jornada.',
+            'Cada empresa cliente percorre 33 graus em 5 fases, cobrindo o que a Real Life e a ÁgilMed entregam.',
             'Graus automáticos: PGR, PCMSO, laudos, licença do Corpo de Bombeiros e ambiental, ergonomia e qualidade do ar (Documentos SST vigentes), CIPA, brigada e 90% dos certificados em dia, EPI, inspeções, nenhum documento vencido e parceria (estrelas). Documento vencido derruba o grau na hora.',
             'Os demais graus esperam o responsável técnico, que registra Cumprido, Não se aplica ou Em aberto, sempre com justificativa e, se quiser, uma data de validade. A decisão do RT vale sobre o cálculo automático; Desfazer devolve o grau ao cálculo, e nada é apagado.',
             'A fase atual é a primeira fase com algum grau em aberto. Clique em Ver para os 33 graus da empresa, com o motivo de cada situação.',
             'No dia a dia: cadastre todo documento entregue em Documentos SST (tipo certo e vencimento, inclusive licença dos Bombeiros, licença ambiental, PMOC e QAI); registre certificados com validade e marque desligados; use EPI e Inspeções; peça ao cliente que responda pelo portal; evidência que não cabe no portal vai anexada ao chamado, avisando o Leonardo para validar.',
             'O guia completo, com os 33 graus e como cada um conta, fica no topo da aba Jornada, em "Como funciona a Jornada".',
+            'Página do cliente: o cliente vê a jornada da empresa dele em "Sua Jornada" (menu do cliente) só depois que o Leonardo clicar em "Liberar para os clientes" na aba Jornada. Antes de liberar, use "Ver como o cliente" em cada empresa. O cliente nunca vê outras empresas nem as justificativas do RT; grau que espera o RT aparece como "Em avaliação", e os botões "Pedir ajuda" abrem chamado já preenchido com o grau.',
           ],
           atencao: 'O grau mede maturidade da gestão e nunca atesta conformidade com as NRs. Licenças e laudos novos (PMOC, análise do ar) precisam ser cadastrados em Documentos SST para contar.',
           link: { href: '/estrelas?aba=jornada', rotulo: 'Abrir Jornada dos clientes' },
