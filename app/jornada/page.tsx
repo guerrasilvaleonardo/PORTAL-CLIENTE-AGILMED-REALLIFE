@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
+import SeloJornada from '@/components/SeloJornada'
 
 /*
  * "Sua Jornada" — a Jornada de Maturidade em Gestão Preventiva vista
@@ -145,7 +146,8 @@ export default function JornadaPage() {
   const vista = faseVista ?? Math.min(atual, 5)
   const vistaInfo = porFase.find((f) => f.fase === vista)!
   const faltam = faseInfo ? faseInfo.total - faseInfo.feitos : 0
-  const fase1Completa = porFase[0].feitos === porFase[0].total
+  const ano = new Date().getFullYear()
+  const conquistadasSelos = Math.min(atual - 1, 5)
 
   return (
     <div style={{ maxWidth: 1200, margin: '0 auto', padding: '24px clamp(14px, 3vw, 24px) 48px', display: 'flex', flexDirection: 'column', gap: 24 }}>
@@ -302,26 +304,28 @@ export default function JornadaPage() {
       </section>
 
       <section style={{ display: 'flex', flexWrap: 'wrap', gap: 24 }}>
-        {fase1Completa && (
-          <div style={{ ...cartao, flex: '1 1 340px', display: 'flex', gap: 20, alignItems: 'center' }}>
-            <div
-              role="img"
-              aria-label={`Selo da jornada ${new Date().getFullYear()}`}
-              style={{ flex: '0 0 auto', width: 108, height: 108, borderRadius: '50%', border: '4px solid var(--primary)', background: 'var(--primary-tint)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2 }}
-            >
-              <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: 1 }}>JORNADA</span>
-              <span className="mono" style={{ fontSize: 22, fontWeight: 600 }}>{new Date().getFullYear()}</span>
-              <span style={{ fontSize: 10, fontWeight: 700 }}>FASE {Math.min(atual - 1, 5)}</span>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <div style={{ fontSize: 16, fontWeight: 800 }}>Seu selo do ano</div>
-              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }}>
-                Fase {Math.min(atual - 1, 5)} · {porFase[Math.min(atual - 1, 5) - 1].nome} concluída. O selo vale para
-                o ano corrente.
-              </p>
-            </div>
+        <div style={{ ...cartao, flex: '999 1 560px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ fontSize: 16, fontWeight: 800 }}>Seus selos</div>
+          <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }}>
+            {conquistadasSelos === 0
+              ? 'Conclua a Fase 1 para conquistar o primeiro selo. Os próximos aparecem em cinza até serem conquistados.'
+              : `${conquistadasSelos === 1 ? '1 selo conquistado' : conquistadasSelos + ' selos conquistados'} em ${ano}. Os próximos aparecem em cinza até serem conquistados.`}
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
+            {porFase.map((f) => (
+              <div key={f.fase} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, width: 112 }}>
+                <SeloJornada fase={f.fase as 1 | 2 | 3 | 4 | 5} conquistado={f.fase < atual} ano={ano} tamanho={104} />
+                <span style={{ fontSize: 12, fontWeight: 700, textAlign: 'center', color: f.fase < atual ? 'var(--ink)' : 'var(--ink-muted)' }}>
+                  {f.fase < atual ? f.nome : 'A conquistar'}
+                </span>
+              </div>
+            ))}
           </div>
-        )}
+          <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: 'var(--ink-muted)' }}>
+            O selo mede a maturidade da gestão e não comprova o cumprimento das Normas Regulamentadoras. Se um grau
+            vencer e a fase reabrir, o selo daquela fase volta a ficar em cinza até a renovação.
+          </p>
+        </div>
         <div style={{ ...cartao, flex: '1 1 340px', display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ fontSize: 16, fontWeight: 800 }}>Como a jornada funciona</div>
           <ul style={{ margin: 0, paddingLeft: 18, fontSize: 14, lineHeight: 1.6 }}>
