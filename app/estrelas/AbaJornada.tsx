@@ -65,6 +65,8 @@ export default function AbaJornada({ podeDecidir }: { podeDecidir: boolean }) {
   const [aberta, setAberta] = useState<string | null>(null)
   const [graus, setGraus] = useState<Grau[]>([])
   const [busca, setBusca] = useState('')
+  /* null = visão por empresa; número = fila de validação daquele grau. */
+  const [porGrau, setPorGrau] = useState<number | null>(null)
   const [carregando, setCarregando] = useState(true)
   const [carregandoGraus, setCarregandoGraus] = useState(false)
   const [instalado, setInstalado] = useState(true)
@@ -150,17 +152,29 @@ export default function AbaJornada({ podeDecidir }: { podeDecidir: boolean }) {
     return c
   }, [resumo])
 
-  async function decidir(empresaId: string, g: Grau, decisao: Grau['situacao']) {
+  async function decidir(
+    empresaId: string,
+    g: Grau,
+    decisao: Grau['situacao'],
+    pronto?: { justificativa: string; validoAte: string | null }
+  ) {
     const rotulo = ROTULO[decisao].texto
-    const justificativa = window.prompt(`Grau ${g.grau} → "${rotulo}". Justificativa (mínimo de 5 caracteres):`, '')
-    if (justificativa === null) return
-    const validade = window.prompt('Válido até (DD/MM/AAAA). Deixe em branco se não vence:', '')
-    if (validade === null) return
+    let justificativa: string
     let valido_ate: string | null = null
-    if (validade.trim()) {
-      const m = validade.trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/)
-      if (!m) return setErro('Data inválida. Use DD/MM/AAAA.')
-      valido_ate = `${m[3]}-${m[2]}-${m[1]}`
+    if (pronto && pronto.justificativa.trim().length >= 5) {
+      justificativa = pronto.justificativa.trim()
+      valido_ate = pronto.validoAte || null
+    } else {
+      const j = window.prompt(`Grau ${g.grau} → "${rotulo}". Justificativa (mínimo de 5 caracteres):`, '')
+      if (j === null) return
+      justificativa = j
+      const validade = window.prompt('Válido até (DD/MM/AAAA). Deixe em branco se não vence:', '')
+      if (validade === null) return
+      if (validade.trim()) {
+        const m = validade.trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/)
+        if (!m) return setErro('Data inválida. Use DD/MM/AAAA.')
+        valido_ate = `${m[3]}-${m[2]}-${m[1]}`
+      }
     }
     setErro('')
     setAviso('')
@@ -265,8 +279,30 @@ export default function AbaJornada({ podeDecidir }: { podeDecidir: boolean }) {
           onChange={(e) => setBusca(e.target.value)}
           aria-label="Buscar empresa"
         />
+        <select
+          value={porGrau ?? ''}
+          onChange={(e) => setPorGrau(e.target.value ? Number(e.target.value) : null)}
+          aria-label="Visão"
+        >
+          <option value="">Visão por empresa</option>
+          {catalogo.map((g) => (
+            <option key={g.grau} value={g.grau}>
+              Validar grau {g.grau} · {g.titulo.length > 48 ? g.titulo.slice(0, 48) + '…' : g.titulo}
+            </option>
+          ))}
+        </select>
       </div>
 
+      {porGrau !== null ? (
+        <FilaPorGrau
+          grau={catalogo.find((g) => g.grau === porGrau)}
+          busca={busca}
+          versao={versao}
+          podeDecidir={podeDecidir}
+          onDecidir={decidir}
+          onDesfazer={desfazer}
+        />
+      ) : (
       <div className="table-wrap">
         <div className="table-scroll">
           <div className="trow thead" style={{ gridTemplateColumns: grade, minWidth: 980 }}>
@@ -339,6 +375,8 @@ export default function AbaJornada({ podeDecidir }: { podeDecidir: boolean }) {
           )}
         </div>
       </div>
+
+      )}
 
       <p style={{ fontSize: 13, color: 'var(--ink-faint)' }}>
         A fase atual é a primeira fase com algum grau em aberto. Graus automáticos: documentos SST vigentes,
@@ -564,5 +602,164 @@ function ComoFuncionaJornada({ fases, catalogo }: { fases: Fase[]; catalogo: Cat
         </ul>
       </div>
     </details>
+  )
+}
+
+/*
+ * Fila de validação de um grau: todas as empresas numa lista, para o
+ * responsável técnico decidir uma a uma sem abrir empresa por empresa.
+ * Justificativa e validade podem ser preenchidas uma vez e reaproveitadas
+ * em cada clique (cada empresa continua sendo uma decisão própria, com
+ * registro próprio).
+ */
+type LinhaGrau = Grau & { empresa_id: string; empresa: string }
+
+function FilaPorGrau({
+  grau,
+  busca,
+  versao,
+  podeDecidir,
+  onDecidir,
+  onDesfazer,
+}: {
+  grau: Catalogo | undefined
+  busca: string
+  versao: number
+  podeDecidir: boolean
+  onDecidir: (
+    empresaId: string,
+    g: Grau,
+    d: Grau['situacao'],
+    pronto?: { justificativa: string; validoAte: string | null }
+  ) => Promise<void>
+  onDesfazer: (g: Grau) => Promise<void>
+}) {
+  const [linhas, setLinhas] = useState<LinhaGrau[]>([])
+  const [carregando, setCarregando] = useState(true)
+  const [erro, setErro] = useState('')
+  const [soPendentes, setSoPendentes] = useState(true)
+  const [justificativa, setJustificativa] = useState('')
+  const [validoAte, setValidoAte] = useState('')
+  const [ocupado, setOcupado] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!grau) return
+    let vivo = true
+    ;(async () => {
+      setCarregando(true)
+      /* Filtra o grau no servidor: todas as empresas x 33 graus passaria
+         do limite de 1000 linhas por consulta do Supabase. */
+      const { data, error } = await supabase
+        .rpc('jornada_calcular', { p_empresa: null })
+        .eq('grau', grau.grau)
+        .order('empresa')
+      if (!vivo) return
+      if (error) setErro(error.message)
+      else setLinhas((data || []) as LinhaGrau[])
+      setCarregando(false)
+    })()
+    return () => {
+      vivo = false
+    }
+  }, [grau, versao])
+
+  if (!grau) return null
+
+  const norm = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  const q = norm(busca.trim())
+  const visiveis = linhas
+    .filter((l) => (soPendentes ? l.situacao === 'pendente_rt' || l.situacao === 'nao_cumprido' : true))
+    .filter((l) => !q || norm(l.empresa).includes(q))
+  const pendentes = linhas.filter((l) => l.situacao === 'pendente_rt').length
+  const prontos = justificativa.trim().length >= 5
+
+  async function agir(l: LinhaGrau, d: Grau['situacao'] | 'desfazer') {
+    setOcupado(l.empresa_id)
+    if (d === 'desfazer') await onDesfazer(l)
+    else await onDecidir(l.empresa_id, l, d, prontos ? { justificativa, validoAte: validoAte || null } : undefined)
+    setOcupado(null)
+  }
+
+  return (
+    <div className="panel">
+      <div className="panel-head" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
+        <div className="section-title">Grau {grau.grau} · {grau.titulo}</div>
+        <div style={{ fontSize: 13, color: 'var(--ink-muted)' }}>
+          Evidência: {grau.evidencia} · {grau.regra === 'rt' ? 'depende do responsável técnico' : 'automático (você pode registrar decisão por cima)'} ·{' '}
+          <strong>{pendentes}</strong> empresa(s) aguardando RT
+        </div>
+      </div>
+      <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {podeDecidir && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, fontWeight: 600, flex: '1 1 320px' }}>
+              Justificativa para os próximos cliques
+              <input
+                type="text"
+                value={justificativa}
+                onChange={(e) => setJustificativa(e.target.value)}
+                placeholder="Ex.: ASOs conferidos na planilha da ÁgilMed em 04/12/2026"
+                style={{ border: '1px solid var(--border)', borderRadius: 8, padding: '8px 10px', font: 'inherit', fontWeight: 400 }}
+              />
+            </label>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, fontWeight: 600 }}>
+              Válido até (opcional)
+              <input
+                type="date"
+                value={validoAte}
+                onChange={(e) => setValidoAte(e.target.value)}
+                style={{ border: '1px solid var(--border)', borderRadius: 8, padding: '7px 10px', font: 'inherit', fontWeight: 400 }}
+              />
+            </label>
+            <span style={{ fontSize: 12, color: 'var(--ink-faint)', flex: '1 1 220px' }}>
+              {prontos
+                ? 'Cada clique registra uma decisão própria para aquela empresa, com esta justificativa.'
+                : 'Sem justificativa aqui, o portal pergunta a cada clique.'}
+            </span>
+          </div>
+        )}
+        <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
+          <input type="checkbox" checked={soPendentes} onChange={(e) => setSoPendentes(e.target.checked)} />
+          Mostrar só as que faltam (aguarda RT ou em aberto)
+        </label>
+        {erro && <div className="banner bad">{erro}</div>}
+        {carregando ? (
+          <div className="empty-state">Carregando as empresas...</div>
+        ) : visiveis.length === 0 ? (
+          <div className="empty-state">Nenhuma empresa nesta lista.</div>
+        ) : (
+          visiveis.map((l) => (
+            <div
+              key={l.empresa_id}
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'minmax(200px, 1.4fr) 110px minmax(200px, 2fr) auto',
+                gap: 10,
+                alignItems: 'center',
+                fontSize: 13,
+                padding: '6px 0',
+                borderBottom: '1px solid var(--border)',
+              }}
+            >
+              <span className="tname">{l.empresa}</span>
+              <span><span className={ROTULO[l.situacao].pill}>{ROTULO[l.situacao].texto}</span></span>
+              <span className="tmuted">{l.detalhe}</span>
+              <span style={{ display: 'flex', gap: 4, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                {podeDecidir &&
+                  (l.origem === 'rt' ? (
+                    <button type="button" className="btn btn-sm" disabled={ocupado === l.empresa_id} onClick={() => agir(l, 'desfazer')}>Desfazer</button>
+                  ) : (
+                    <>
+                      <button type="button" className="btn btn-sm" disabled={ocupado === l.empresa_id} onClick={() => agir(l, 'cumprido')}>Cumprido</button>
+                      <button type="button" className="btn btn-sm" disabled={ocupado === l.empresa_id} onClick={() => agir(l, 'nao_aplicavel')}>Não se aplica</button>
+                      <button type="button" className="btn btn-sm" disabled={ocupado === l.empresa_id} onClick={() => agir(l, 'nao_cumprido')}>Em aberto</button>
+                    </>
+                  ))}
+              </span>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
   )
 }
