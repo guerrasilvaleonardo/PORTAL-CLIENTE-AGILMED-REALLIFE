@@ -29,13 +29,14 @@ import {
 } from '@/lib/estrelas'
 import AbaReconhecimento from './AbaReconhecimento'
 import AbaClientes from './AbaClientes'
+import AbaJornada from './AbaJornada'
 import { podeDecidirEstrelas } from '@/lib/decisorEstrelas'
 import './estrelas.css'
 
 const PERFIS_INTERNOS = ['atendimento', 'gestor', 'admin']
 const ATUALIZAR_MS = 60000
 
-type Aba = 'mensal' | 'anual' | 'meu' | 'gestao' | 'reconhecimento' | 'clientes'
+type Aba = 'mensal' | 'anual' | 'meu' | 'gestao' | 'reconhecimento' | 'clientes' | 'jornada'
 
 export default function EstrelasPage() {
   const hoje = useMemo(() => hojeBrasilia(), [])
@@ -55,7 +56,7 @@ export default function EstrelasPage() {
     setEfeitos(efeitosLigados())
     try {
       const p = new URLSearchParams(window.location.search).get('aba')
-      if (p === 'mensal' || p === 'anual' || p === 'meu' || p === 'gestao' || p === 'reconhecimento' || p === 'clientes') setAba(p)
+      if (p === 'mensal' || p === 'anual' || p === 'meu' || p === 'gestao' || p === 'reconhecimento' || p === 'clientes' || p === 'jornada') setAba(p)
     } catch {
       /* ignora */
     }
@@ -122,6 +123,7 @@ export default function EstrelasPage() {
     { id: 'anual', rotulo: 'Anual' },
     { id: 'meu', rotulo: ehGestor ? 'Painel individual' : 'Meu painel' },
     { id: 'clientes', rotulo: 'Clientes' },
+    { id: 'jornada', rotulo: 'Jornada' },
     ...(ehGestor
       ? [
           { id: 'reconhecimento' as Aba, rotulo: 'Reconhecimento do mês' },
@@ -211,6 +213,8 @@ export default function EstrelasPage() {
             <AbaAnual hoje={hoje} meuId={meuId} ehGestor={podeDecidir} versao={versao} />
           ) : aba === 'meu' ? (
             <AbaMeuPainel hoje={hoje} meuId={meuId} ehGestor={ehGestor} versao={versao} />
+          ) : aba === 'jornada' ? (
+            <AbaJornada podeDecidir={podeDecidir} />
           ) : aba === 'clientes' ? (
             <AbaClientes hoje={hoje} podeDecidir={podeDecidir} />
           ) : aba === 'reconhecimento' ? (
