@@ -769,6 +769,7 @@ const manualCliente: Manual = {
             'Situações: Conquistado; Renovar (havia evidência e ela venceu); A conquistar; Em avaliação (a Real Life está conferindo as evidências); Não se aplica à sua empresa.',
             '"Próximo passo" mostra o grau mais perto de ser conquistado. "Pedir ajuda" e "Pedir renovação" abrem um chamado já preenchido com o grau.',
             'Clique numa fase da trilha para ver os graus dela.',
+            'Seus selos: cada fase concluída dá um selo (5 no total). Os conquistados aparecem em cor; os próximos, em cinza. Se um grau vencer e a fase reabrir, o selo volta a ficar em cinza até a renovação.',
           ],
           atencao: 'A jornada mede a maturidade da gestão da sua empresa junto à Real Life e à ÁgilMed. Ela não substitui nem atesta o cumprimento das Normas Regulamentadoras ou da legislação ambiental.',
         },
